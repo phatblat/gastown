@@ -102,6 +102,10 @@ type TownSettings struct {
 	// These were previously hardcoded as Go constants throughout the codebase.
 	// All values are optional — omitted values use compiled-in defaults.
 	Operational *OperationalConfig `json:"operational,omitempty"`
+
+	// Context provides custom role context overrides for CLAUDE.md content.
+	// When set, these replace the default embedded templates for each role.
+	Context *ContextConfig `json:"context,omitempty"`
 }
 
 // NewTownSettings creates a new TownSettings with defaults.
@@ -651,6 +655,10 @@ type RigSettings struct {
 	// Takes precedence over RoleAgents["crew"] but is overridden by explicit --agent flags.
 	// Example: {"denali": "codex", "glacier": "gemini"}
 	WorkerAgents map[string]string `json:"worker_agents,omitempty"`
+
+	// Context provides custom role context overrides for CLAUDE.md content.
+	// Rig-level overrides take precedence over town-level overrides.
+	Context *ContextConfig `json:"context,omitempty"`
 }
 
 // CrewConfig represents crew workspace settings for a rig.
@@ -1529,4 +1537,14 @@ func NewEscalationConfig() *EscalationConfig {
 		StaleThreshold:   "4h",
 		MaxReescalations: intPtr(2),
 	}
+}
+
+// ContextConfig provides custom role context overrides.
+// This allows replacing the default embedded CLAUDE.md templates with custom content.
+type ContextConfig struct {
+	// Roles maps role names to custom context content.
+	// Keys are role names: "mayor", "deacon", "witness", "refinery", "polecat", "crew".
+	// Values are the complete CLAUDE.md content to use for that role.
+	// Resolution order: Rig → Town → Default (first match wins, no merging).
+	Roles map[string]string `json:"roles,omitempty"`
 }

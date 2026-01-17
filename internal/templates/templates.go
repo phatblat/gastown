@@ -12,6 +12,7 @@ import (
 	"sync"
 	"text/template"
 
+	"github.com/steveyegge/gastown/internal/config"
 	"github.com/steveyegge/gastown/internal/templates/commands"
 )
 
@@ -375,4 +376,22 @@ func provisionSystemd(data SupervisorData) (string, error) {
 	}
 
 	return "Created and enabled systemd user service: gastown-daemon.service", nil
+}
+
+// GetRoleContent returns the role context content, checking config overrides first.
+// Resolution order: Rig settings → Town settings → Default embedded template.
+// This allows users to customize role contexts via settings/config.json.
+func GetRoleContent(role string, data RoleData, townSettings *config.TownSettings, rigSettings *config.RigSettings) (string, error) {
+	// Check for config override
+	override := config.ResolveRoleContext(townSettings, rigSettings, role)
+	if override != "" {
+		return override, nil
+	}
+
+	// Fall back to embedded template
+	tmpl, err := New()
+	if err != nil {
+		return "", err
+	}
+	return tmpl.RenderRole(role, data)
 }
