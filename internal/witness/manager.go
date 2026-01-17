@@ -18,6 +18,7 @@ import (
 	"github.com/steveyegge/gastown/internal/runtime"
 	"github.com/steveyegge/gastown/internal/session"
 	"github.com/steveyegge/gastown/internal/style"
+	"github.com/steveyegge/gastown/internal/templates"
 	"github.com/steveyegge/gastown/internal/tmux"
 	"github.com/steveyegge/gastown/internal/workspace"
 )
@@ -166,6 +167,11 @@ func (m *Manager) Start(foreground bool, agentOverride string, envOverrides []st
 	// Ensure .gitignore has required Gas Town patterns
 	if err := rig.EnsureGitignorePatterns(witnessDir); err != nil {
 		style.PrintWarning("could not update witness .gitignore: %v", err)
+	}
+
+	// Regenerate CLAUDE.md with config overrides (supports town/rig context customization)
+	if err := templates.CreateWitnessCLAUDEmd(witnessSettingsDir, m.rig.Path, m.rig.Name, m.rig.Polecats); err != nil {
+		return fmt.Errorf("creating CLAUDE.md: %w", err)
 	}
 
 	roleConfig, err := m.roleConfig()

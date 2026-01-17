@@ -149,6 +149,12 @@ func (m *Manager) StartTMUX(agentOverride string) error {
 		return fmt.Errorf("creating mayor directory: %w", err)
 	}
 
+	// Regenerate CLAUDE.md with config overrides (supports town/rig context customization)
+	townName := filepath.Base(m.townRoot)
+	if _, err := templates.CreateMayorCLAUDEmd(mayorDir, m.townRoot, townName, m.SessionName(), "gt-"+townName+"-deacon"); err != nil {
+		return fmt.Errorf("creating CLAUDE.md: %w", err)
+	}
+
 	// Use unified session lifecycle for config → settings → command → create → env → theme → wait.
 	theme := tmux.MayorTheme()
 	_, err = session.StartSession(t, session.SessionConfig{

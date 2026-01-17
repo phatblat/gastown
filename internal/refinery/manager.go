@@ -22,6 +22,7 @@ import (
 	"github.com/steveyegge/gastown/internal/runtime"
 	"github.com/steveyegge/gastown/internal/session"
 	"github.com/steveyegge/gastown/internal/style"
+	"github.com/steveyegge/gastown/internal/templates"
 	"github.com/steveyegge/gastown/internal/tmux"
 )
 
@@ -162,6 +163,11 @@ func (m *Manager) Start(foreground bool, agentOverride string) error {
 	// Ensure .gitignore has required Gas Town patterns
 	if err := rig.EnsureGitignorePatterns(refineryRigDir); err != nil {
 		style.PrintWarning("could not update refinery .gitignore: %v", err)
+	}
+
+	// Regenerate CLAUDE.md with config overrides (supports town/rig context customization)
+	if err := templates.CreateRefineryCLAUDEmd(refinerySettingsDir, m.rig.Path, m.rig.Name, m.rig.DefaultBranch()); err != nil {
+		return fmt.Errorf("creating CLAUDE.md: %w", err)
 	}
 
 	initialPrompt := session.BuildStartupPrompt(session.BeaconConfig{
