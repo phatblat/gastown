@@ -72,9 +72,82 @@ needs = ['check-timer-gates']
 title = 'Check if active swarm is complete'
 
 [[steps]]
-description = "Verify inbox hygiene before ending patrol cycle.\n\n**Step 1: Run drain to catch any protocol messages that arrived during patrol**\n```bash\ngt mail drain --identity <rig>/witness --max-age 30m\n```\nThis catches protocol messages that accumulated while you were processing\nother patrol steps.\n\n**Step 2: Check inbox state**\n```bash\ngt mail inbox\n```\n\nIn the persistent model, POLECAT_DONE messages create cleanup wisps and\nsend MERGE_READY to refinery. Inbox should contain ONLY:\n- Unprocessed messages (just arrived, will handle next cycle)\n- MERGED notifications (close cleanup wisp, then archive)\n\n**Step 3: Archive any remaining stale messages**\n\nLook for messages that were processed but not archived:\n- HELP/Blocked that was escalated → archive\n- Any other processed messages still in inbox → archive\n\n```bash\n# For each stale message found:\ngt mail archive <message-id>\n```\n\n**Step 4: Verify cleanup wisp hygiene**\n\nIn the persistent model, cleanup wisps track pending MRs and dirty state:\n```bash\nbd list --label cleanup --status=open\n```\n\n- state:pending → Needs investigation in process-cleanups\n- state:merge-requested → Legacy state, handle in inbox-check\n\nIf cleanup wisps are accumulating, investigate why polecats aren't clean.\n\n**Goal**: Inbox should be nearly empty. Cleanup wisps should be rare."
-id = 'patrol-cleanup'
+description = """
+Ping Deacon with request-response protocol and backoff.
+
+The Witness fleet monitors Deacon health via PING/PONG protocol. This prevents
+flooding: only ONE outstanding PING at a time, with exponential backoff on no response.
+
+**Step 1: Check for pending PING**
+
+Read witness state.json for pending_ping:
+```bash
+cat state.json | jq '.pending_ping // empty'
+```
+
+If pending_ping exists:
+- Check inbox for WITNESS_PONG with matching request_id
+- If PONG found: Clear pending_ping, proceed to send new ping
+- If no PONG and timeout not reached: SKIP this step (still waiting)
+- If no PONG and timeout reached: Increment retry_count
+
+**Step 2: Check retry count**
+
+If retry_count >= 3:
+- Escalate to Mayor:
+  ```bash
+  gt mail send mayor/ -s "ALERT: Deacon unresponsive" -m "Rig: <rig>
+  No PONG after 3 retries over ~3.5 minutes.
+  Last PING: <timestamp>
+  Witness: <rig>/witness"
+  ```
+- Reset pending_ping (don't keep flooding)
+- Set cooldown_until = now + 5 minutes
+- SKIP sending new PING
+
+**Step 3: Check cooldown**
+
+If in cooldown period after escalation:
+- SKIP sending new PING (let Mayor handle it)
+
+**Step 4: Send PING (if no pending/cooldown)**
+
+Generate unique request_id and send:
+```bash
+REQUEST_ID=$(date +%s)-$(head -c 4 /dev/urandom | xxd -p)
+gt mail send deacon/ -s "WITNESS_PING <rig> [req:$REQUEST_ID]" -m "Rig: <rig>
+Request-ID: $REQUEST_ID
+Timestamp: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+Patrol: <cycle>"
+```
+
+Update state.json:
+```json
+{
+  "pending_ping": {
+    "request_id": "<REQUEST_ID>",
+    "sent_at": "<timestamp>",
+    "retry_count": 0,
+    "timeout_seconds": 30
+  }
+}
+```
+
+**Backoff schedule:**
+- Attempt 1: wait 30s
+- Attempt 2: wait 60s (retry_count=1)
+- Attempt 3: wait 120s (retry_count=2)
+- Attempt 4: escalate (retry_count=3)
+
+**Key principle:** One outstanding PING at a time prevents flooding."""
+id = 'ping-deacon'
 needs = ['check-swarm-completion']
+title = 'Ping Deacon for health check'
+
+[[steps]]
+description = "Verify inbox hygiene before ending patrol cycle.\n\n**Step 1: Run drain to catch any protocol messages that arrived during patrol**\n```bash\ngt mail drain --identity <rig>/witness --max-age 30m\n```\nThis catches protocol messages that accumulated while you were processing\nother patrol steps.\n\n**Step 2: Check inbox state**\n```bash\ngt mail inbox\n```\n\nIn the persistent model, POLECAT_DONE messages create cleanup wisps and\nsend MERGE_READY to refinery. Inbox should contain ONLY:\n- Unprocessed messages (just arrived, will handle next cycle)\n- MERGED notifications (close cleanup wisp, then archive)\n\n**Step 3: Archive any remaining stale messages**\n\nLook for messages that were processed but not archived:\n- HELP/Blocked that was escalated \u2192 archive\n- Any other processed messages still in inbox \u2192 archive\n\n```bash\n# For each stale message found:\ngt mail archive <message-id>\n```\n\n**Step 4: Verify cleanup wisp hygiene**\n\nIn the persistent model, cleanup wisps track pending MRs and dirty state:\n```bash\nbd list --label cleanup --status=open\n```\n\n- state:pending \u2192 Needs investigation in process-cleanups\n- state:merge-requested \u2192 Legacy state, handle in inbox-check\n\nIf cleanup wisps are accumulating, investigate why polecats aren't clean.\n\n**Goal**: Inbox should be nearly empty. Cleanup wisps should be rare."
+id = 'patrol-cleanup'
+needs = ['ping-deacon']
 title = 'End-of-cycle inbox hygiene'
 
 [[steps]]
