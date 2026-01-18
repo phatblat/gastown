@@ -1189,6 +1189,15 @@ func (d *Daemon) ensureRefineryRunning(rigName string) {
 		return
 	}
 
+	// Check if refinery is disabled in rig settings
+	rigPath := filepath.Join(d.config.TownRoot, rigName)
+	if settings, err := config.LoadRigSettings(config.RigSettingsPath(rigPath)); err == nil {
+		if !settings.Refinery.IsEnabled() {
+			d.logger.Printf("Skipping refinery auto-start for %s: disabled in settings", rigName)
+			return
+		}
+	}
+
 	// Event gate: don't spawn a new Claude session when there's nothing to process.
 	// If a refinery session is already running, Start() returns ErrAlreadyRunning (cheap).
 	// But spawning a NEW session with an empty queue burns API credits for nothing.
