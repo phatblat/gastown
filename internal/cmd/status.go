@@ -126,6 +126,7 @@ type AgentRuntime struct {
 	Role         string `json:"role"`                    // Role type
 	Running      bool   `json:"running"`                 // Is tmux session running?
 	ACP          bool   `json:"acp"`                     // Is ACP session active?
+	Disabled     bool   `json:"disabled,omitempty"`      // Is agent disabled in rig settings?
 	HasWork      bool   `json:"has_work"`                // Has pinned work?
 	WorkTitle    string `json:"work_title,omitempty"`    // Title of pinned work
 	HookBead     string `json:"hook_bead,omitempty"`     // Pinned bead ID from agent bead
@@ -1434,6 +1435,11 @@ func renderAgentCompact(w io.Writer, agent AgentRuntime, indent string, hooks []
 // Per gt-zecmc: uses tmux state (observable reality), not bead state.
 // Non-observable states (stuck, awaiting-gate, muted, etc.) are shown as suffixes.
 func buildStatusIndicator(agent AgentRuntime) string {
+	// Check if agent is disabled in settings
+	if agent.Disabled {
+		return style.Dim.Render("◌ disabled")
+	}
+
 	sessionExists := agent.Running
 
 	// Base indicator from tmux state or ACP state
@@ -1547,14 +1553,15 @@ func discoverGlobalAgents(townRoot string, allSessions map[string]bool, allAgent
 	// Define agents to discover
 	// Note: Mayor and Deacon are town-level agents with hq- prefix bead IDs
 	agentDefs := []struct {
-		name    string
-		address string
-		session string
-		role    string
-		beadID  string
+		name     string
+		address  string
+		session  string
+		role     string
+		beadID   string
+		disabled bool
 	}{
-		{constants.RoleMayor, constants.RoleMayor + "/", mayorSession, "coordinator", beads.MayorBeadIDTown()},
-		{constants.RoleDeacon, constants.RoleDeacon + "/", deaconSession, "health-check", beads.DeaconBeadIDTown()},
+		{constants.RoleMayor, constants.RoleMayor + "/", mayorSession, "coordinator", beads.MayorBeadIDTown(), false},
+		{constants.RoleDeacon, constants.RoleDeacon + "/", deaconSession, "health-check", beads.DeaconBeadIDTown(), false},
 	}
 
 	agents := make([]AgentRuntime, len(agentDefs))
@@ -1563,19 +1570,21 @@ func discoverGlobalAgents(townRoot string, allSessions map[string]bool, allAgent
 	for i, def := range agentDefs {
 		wg.Add(1)
 		go func(idx int, d struct {
-			name    string
-			address string
-			session string
-			role    string
-			beadID  string
+			name     string
+			address  string
+			session  string
+			role     string
+			beadID   string
+			disabled bool
 		}) {
 			defer wg.Done()
 
 			agent := AgentRuntime{
-				Name:    d.name,
-				Address: d.address,
-				Session: d.session,
-				Role:    d.role,
+				Name:     d.name,
+				Address:  d.address,
+				Session:  d.session,
+				Role:     d.role,
+				Disabled: d.disabled,
 			}
 
 			// Check tmux session from preloaded map (O(1))
@@ -1682,11 +1691,12 @@ func detectCurrentDNDStatus(townRoot string) *DNDInfo {
 
 // agentDef defines an agent to discover
 type agentDef struct {
-	name    string
-	address string
-	session string
-	role    string
-	beadID  string
+	name     string
+	address  string
+	session  string
+	role     string
+	beadID   string
+	disabled bool // true if agent is disabled in rig settings
 }
 
 // discoverRigAgents checks runtime state for all agents in a rig.
@@ -1713,12 +1723,18 @@ func discoverRigAgents(allSessions map[string]bool, r *rig.Rig, crews []string, 
 
 	// Refinery
 	if r.HasRefinery {
+		// Check if refinery is disabled in rig settings
+		refineryDisabled := false
+		if settings, err := config.LoadRigSettings(config.RigSettingsPath(r.Path)); err == nil {
+			refineryDisabled = !settings.Refinery.IsEnabled()
+		}
 		defs = append(defs, agentDef{
-			name:    constants.RoleRefinery,
-			address: r.Name + "/refinery",
-			session: session.RefinerySessionName(session.PrefixFor(r.Name)),
-			role:    constants.RoleRefinery,
-			beadID:  beads.RefineryBeadIDWithPrefix(prefix, r.Name),
+			name:     constants.RoleRefinery,
+			address:  r.Name + "/refinery",
+			session:  session.RefinerySessionName(session.PrefixFor(r.Name)),
+			role:     constants.RoleRefinery,
+			beadID:   beads.RefineryBeadIDWithPrefix(prefix, r.Name),
+			disabled: refineryDisabled,
 		})
 	}
 
@@ -1758,10 +1774,11 @@ func discoverRigAgents(allSessions map[string]bool, r *rig.Rig, crews []string, 
 			defer wg.Done()
 
 			agent := AgentRuntime{
-				Name:    d.name,
-				Address: d.address,
-				Session: d.session,
-				Role:    d.role,
+				Name:     d.name,
+				Address:  d.address,
+				Session:  d.session,
+				Role:     d.role,
+				Disabled: d.disabled,
 			}
 
 			// Check tmux session from preloaded map (O(1))
