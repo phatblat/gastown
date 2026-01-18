@@ -77,6 +77,11 @@ func showMoleculeExecutionPrompt(workDir, moleculeID string) {
 		fmt.Printf("**Step ID:** %s\n", step.ID)
 		fmt.Printf("**Status:** %s (ready to execute)\n\n", step.Status)
 
+		// Phase 4: Molecule Checkpoint - Step acknowledgment
+		fmt.Println(style.Bold.Render("📋 STEP CHECKPOINT"))
+		fmt.Println("Before executing, acknowledge: \"I am about to execute step: " + step.Title + "\"")
+		fmt.Println()
+
 		// Show step description if available
 		if step.Description != "" {
 			fmt.Println("### Instructions")
