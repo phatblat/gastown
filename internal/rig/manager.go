@@ -401,7 +401,10 @@ func (m *Manager) AddRig(opts AddRigOptions) (*Rig, error) {
 	} else {
 		fmt.Printf("   ✓ Created shared bare repo\n")
 	}
-	bareGit := git.NewGitWithDir(bareRepoPath, "")
+	// Use rigPath as workDir to avoid running git commands from town root.
+	// Town root may be a git repo, and running bare repo commands from there
+	// can cause git to get confused between the two repos.
+	bareGit := git.NewGitWithDir(bareRepoPath, rigPath)
 
 	// Detect empty repos (no commits) early with a clear diagnostic.
 	// An empty repo has no refs, so RemoteDefaultBranch/DefaultBranch would
