@@ -21,6 +21,7 @@ import (
 	"github.com/steveyegge/gastown/internal/runtime"
 	"github.com/steveyegge/gastown/internal/session"
 	"github.com/steveyegge/gastown/internal/style"
+	"github.com/steveyegge/gastown/internal/templates"
 	"github.com/steveyegge/gastown/internal/tmux"
 )
 
@@ -271,6 +272,7 @@ func (m *SessionManager) Start(polecat string, opts SessionStartOptions) error {
 		return fmt.Errorf("ensuring runtime settings: %w", err)
 	}
 
+<<<<<<< HEAD
 	// Get fallback info to determine beacon content based on agent capabilities.
 	// Non-hook agents need "Run gt prime" in beacon; work instructions come as delayed nudge.
 	fallbackInfo := runtime.GetStartupFallbackInfo(runtimeConfig)
@@ -287,6 +289,12 @@ func (m *SessionManager) Start(polecat string, opts SessionStartOptions) error {
 		ExcludeWorkInstructions: fallbackInfo.SendStartupNudge,
 	}
 	beacon := session.FormatStartupBeacon(beaconConfig)
+
+	// Regenerate CLAUDE.md with config overrides (supports town/rig context customization).
+	// This writes to polecats/.claude/CLAUDE.md, shared by all polecats.
+	if err := templates.CreatePolecatCLAUDEmd(polecatsDir, m.rig.Path, m.rig.Name); err != nil {
+		return fmt.Errorf("creating polecat CLAUDE.md: %w", err)
+	}
 
 	command := opts.Command
 	if command == "" {
