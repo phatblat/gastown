@@ -344,6 +344,9 @@ func runHandoff(cmd *cobra.Command, args []string) error {
 
 	// Use respawn-pane -k to atomically kill current process and start new one
 	// Note: respawn-pane automatically resets remain-on-exit to off
+	if respawnWorkDir != "" {
+		return t.RespawnPaneWithWorkDir(pane, respawnWorkDir, restartCmd)
+	}
 	return t.RespawnPane(pane, restartCmd)
 }
 
@@ -1150,6 +1153,7 @@ func handoffRemoteSession(t *tmux.Tmux, targetSession, restartCmd string) error 
 		style.PrintWarning("could not clear history: %v", err)
 	}
 
+<<<<<<< HEAD
 	// Respawn the remote session's pane, handling deleted working directories
 	respawnErr := func() error {
 		paneWorkDir, _ := t.GetPaneWorkDir(targetSession)

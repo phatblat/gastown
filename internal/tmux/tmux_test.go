@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -28,6 +29,11 @@ func newTestTmux(t *testing.T) *Tmux {
 		t.Skip("tmux not installed")
 	}
 	return NewTmux()
+}
+
+// resolveSymlinks resolves symbolic links in a path (for comparing paths on macOS where /var -> /private/var)
+func resolveSymlinks(path string) (string, error) {
+	return filepath.EvalSymlinks(path)
 }
 
 func TestListSessionsNoServer(t *testing.T) {
