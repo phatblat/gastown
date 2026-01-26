@@ -1153,7 +1153,6 @@ func handoffRemoteSession(t *tmux.Tmux, targetSession, restartCmd string) error 
 		style.PrintWarning("could not clear history: %v", err)
 	}
 
-<<<<<<< HEAD
 	// Respawn the remote session's pane, handling deleted working directories
 	respawnErr := func() error {
 		paneWorkDir, _ := t.GetPaneWorkDir(targetSession)
