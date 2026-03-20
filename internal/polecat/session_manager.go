@@ -291,6 +291,7 @@ func (m *SessionManager) Start(polecat string, opts SessionStartOptions) error {
 
 	// Regenerate CLAUDE.md with config overrides (supports town/rig context customization).
 	// This writes to polecats/.claude/CLAUDE.md, shared by all polecats.
+	polecatsDir := filepath.Join(m.rig.Path, "polecats")
 	if err := templates.CreatePolecatCLAUDEmd(polecatsDir, m.rig.Path, m.rig.Name); err != nil {
 		return fmt.Errorf("creating polecat CLAUDE.md: %w", err)
 	}

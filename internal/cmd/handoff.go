@@ -344,9 +344,6 @@ func runHandoff(cmd *cobra.Command, args []string) error {
 
 	// Use respawn-pane -k to atomically kill current process and start new one
 	// Note: respawn-pane automatically resets remain-on-exit to off
-	if respawnWorkDir != "" {
-		return t.RespawnPaneWithWorkDir(pane, respawnWorkDir, restartCmd)
-	}
 	return t.RespawnPane(pane, restartCmd)
 }
 

@@ -241,7 +241,7 @@ func runMayorAttach(cmd *cobra.Command, args []string) error {
 			// Regenerate CLAUDE.md with config overrides (supports town context customization)
 			mayorDir := filepath.Join(townRoot, "mayor")
 			townName := filepath.Base(townRoot)
-			if err := templates.CreateMayorCLAUDEmd(mayorDir, townRoot, townName, mgr.SessionName(), "gt-"+townName+"-deacon"); err != nil {
+			if _, err := templates.CreateMayorCLAUDEmd(mayorDir, townRoot, townName, mgr.SessionName(), "gt-"+townName+"-deacon"); err != nil {
 				return fmt.Errorf("creating CLAUDE.md: %w", err)
 			}
 
